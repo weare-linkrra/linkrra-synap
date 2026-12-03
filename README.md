@@ -50,6 +50,11 @@ MCP (Cline, Cursor, Claude Desktop, ...):
 Details: [`synap-mcp/README.md`](synap-mcp/README.md) and
 [`synap-mcp/llms-install.md`](synap-mcp/llms-install.md).
 
+## Integration guides
+
+- [Migrating an OpenAI-compatible client](docs/migrating-openai-compatible-client.md): model IDs, bounded requests, failure handling and workload acceptance.
+- [Hosted model identity checklist](docs/hosted-model-identity-checklist.md): distinguish creator checkpoints, provider aliases and capability evidence.
+
 ## License
 
 Apache-2.0
