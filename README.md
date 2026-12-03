@@ -55,6 +55,10 @@ Details: [`synap-mcp/README.md`](synap-mcp/README.md) and
 - [Migrating an OpenAI-compatible client](docs/migrating-openai-compatible-client.md): model IDs, bounded requests, failure handling and workload acceptance.
 - [Hosted model identity checklist](docs/hosted-model-identity-checklist.md): distinguish creator checkpoints, provider aliases and capability evidence.
 
+- [Recovering broken streams and ambiguous retries](docs/retry-streaming-runbook.md): partial output, attempt budgets and side-effect boundaries.
+- [Auditing the complete LLM data path](docs/privacy-data-flow-checklist.md): logs, traces, files and endpoint-specific retention.
+- [Accepting structured output before agents act](docs/structured-output-acceptance.md): schema, semantic, grounding and authorization gates.
+
 ## License
 
 Apache-2.0
