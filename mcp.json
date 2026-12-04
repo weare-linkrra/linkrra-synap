@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "synap402": {
+      "type": "streamable-http",
+      "url": "https://pool.linkrra.com/mcp"
+    }
+  }
+}

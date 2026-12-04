@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "linkrra-pool",
+  "version": "1.0.0",
+  "description": "Public Pool telemetry, Synap402 model discovery and remote MCP integration.",
+  "author": {
+    "name": "Linkrra",
+    "url": "https://linkrra.com"
+  },
+  "homepage": "https://pool.linkrra.com/mcp-guide",
+  "repository": "https://github.com/weare-linkrra/linkrra-synap",
+  "keywords": [
+    "mcp",
+    "inference",
+    "gpu",
+    "pool"
+  ]
+}
