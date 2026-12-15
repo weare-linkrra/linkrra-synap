@@ -5,3 +5,4 @@ One row per run of [`.github/workflows/x402-quote-check.yml`](../.github/workflo
 | date (UTC) | node | python | quote max_tokens 64 | quote max_tokens 4096 |
 |---|---|---|---|---|
 | 2026-12-15 (local run, before CI) | pass | pass | 1000 | 1108 |
+| 2026-12-15 | pass | pass | 1000 | 1108 |
