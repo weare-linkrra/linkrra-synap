@@ -1,0 +1,7 @@
+# x402 quote check — daily results
+
+One row per run of [`.github/workflows/x402-quote-check.yml`](../.github/workflows/x402-quote-check.yml). Quotes are atomic USDC on Base (1000 = $0.001) for `qwen3-coder-30b`.
+
+| date (UTC) | node | python | quote max_tokens 64 | quote max_tokens 4096 |
+|---|---|---|---|---|
+| 2026-12-15 (local run, before CI) | pass | pass | 1000 | 1108 |
