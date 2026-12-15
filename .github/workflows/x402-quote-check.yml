@@ -1,0 +1,55 @@
+name: x402 quote check
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: x402-quote-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Node example
+        id: node
+        continue-on-error: true
+        shell: bash
+        run: node x402-quote-check/quote-check.mjs | tee node.out
+      - name: Python example
+        id: python
+        continue-on-error: true
+        shell: bash
+        run: python x402-quote-check/quote_check.py | tee python.out
+      - name: Record result
+        shell: bash
+        env:
+          NODE_OUTCOME: ${{ steps.node.outcome }}
+          PY_OUTCOME: ${{ steps.python.outcome }}
+        run: |
+          word() { [ "$1" = success ] && echo pass || echo FAIL; }
+          amt() { grep -o "max_tokens *$1 -> [0-9]*" "$2" | awk '{print $NF}'; }
+          q64=$(amt 64 python.out); q4096=$(amt 4096 python.out)
+          [ -n "$q64" ] || q64=$(amt 64 node.out); [ -n "$q4096" ] || q4096=$(amt 4096 node.out)
+          echo "| $(date -u +%F) | $(word "$NODE_OUTCOME") | $(word "$PY_OUTCOME") | ${q64:--} | ${q4096:--} |" >> x402-quote-check/RESULTS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add x402-quote-check/RESULTS.md
+          git commit -m "x402 quote check: $(date -u +%F)"
+          git pull --rebase
+          git push
+      - name: Fail when an example failed
+        if: steps.node.outcome != 'success' || steps.python.outcome != 'success'
+        run: exit 1
