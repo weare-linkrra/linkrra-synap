@@ -83,6 +83,8 @@ Or pass an existing key in `SYNAP_WALLET_KEY` (Base, `0x...`) or `SYNAP_SOLANA_K
 Spending guard rails:
 
 - **Per-call ceiling**: `SYNAP_MAX_PER_CALL_USD` (default `0.10`). It is checked by the official x402 client before anything is signed, and a quote above it is refused, not paid.
+- **Total budget**: `SYNAP_MAX_TOTAL_USD` (default none). The server signs payments up to this amount in total, then refuses until it is restarted. Parallel calls cannot overshoot it. Zero, a negative number or text stops the server from starting instead of being ignored.
+- **Approval**: when a wallet pays, every tool that runs a model is marked as not read-only, so an MCP client that auto-approves read-only tools asks first. `list_models` is free and stays read-only.
 - Only USDC can be signed. A payment option that asks to stay valid for more than a day is refused.
 - The wallet only pays `synap402.com` (or your `SYNAP_ORIGIN`) and never follows redirects.
 - A quote covers the call's `max_tokens`, so the task tools set sensible caps (500 to 2,000 tokens).
@@ -102,6 +104,7 @@ Every tool that runs a model takes `confidential: true`. The request is then ser
 | `SYNAP_SOLANA_KEY` | `~/.synap/solana.key` | Solana secret key that pays on Solana over x402. |
 | `SYNAP_PAYMENT` | `auto` | `auto` (the key if set, else the wallet), `api-key`, or `x402`. |
 | `SYNAP_MAX_PER_CALL_USD` | `0.10` | x402 per-call ceiling, checked before signing. |
+| `SYNAP_MAX_TOTAL_USD` | none | x402 total budget until the server restarts, checked before signing. |
 | `SYNAP_X402_NETWORK` | `base` | Which chain to pay on when both wallets are set: `base` or `solana`. |
 | `SYNAP_MODEL` | `synap-v1` | Default model for the text tools. |
 | `SYNAP_VISION_MODEL` | cheapest vision model | Default model for `describe_image`. |
@@ -131,6 +134,7 @@ npx synap-mcp wallet new    # create a Base wallet at ~/.synap/wallet.key
 - **`HTTP 402` with an API key**: the account is out of credits. Top up at [synap402.com/account.html](https://synap402.com/account.html).
 - **"No answer text ... reasoning models think first"**: the router picked a reasoning model and your `max_tokens` ran out before it answered. Raise `max_tokens`.
 - **"exceeds the per-call ceiling"**: the quote for this call (model price times `max_tokens`) is above `SYNAP_MAX_PER_CALL_USD`. Lower `max_tokens`, pick a cheaper model, or raise the ceiling.
+- **"spend budget reached"**: the payments signed since the server started, plus this call, would pass `SYNAP_MAX_TOTAL_USD`. Raise it, or restart the server to start a new budget.
 
 ## Development
 

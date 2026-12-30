@@ -12,6 +12,7 @@ import {
   normalizeEvmKey,
   normalizeSolanaKey,
   parseMaxPerCallUsd,
+  parseMaxTotalUsd,
   parsePreferredNetwork,
   readSettlement,
   requirementUsd,
@@ -155,4 +156,26 @@ test("createEvmWallet writes a 0600 key once and never overwrites it", async () 
   assert.equal(b.created, false);
   assert.equal(b.address, a.address);
   assert.equal(resolveWalletKeys({ dir, env: {} }).evm !== undefined, true);
+});
+
+test("the total budget accepts only a positive amount and never disappears silently", async () => {
+  for (const unset of [undefined, null, "", "  "]) assert.equal(parseMaxTotalUsd(unset), undefined);
+  assert.equal(parseMaxTotalUsd("2.5"), 2.5);
+  for (const bad of ["0", "-1", "abc", 0, -3, Number.NaN, Number.POSITIVE_INFINITY]) assert.throws(() => parseMaxTotalUsd(bad), /positive USD amount/);
+  await assert.rejects(createPayFetch({ keys: { evm: generatePrivateKey(), sources: {} }, maxTotalUsd: 0 }), /positive USD amount/);
+});
+
+test("the total budget stops signing once reached, also for parallel calls", async () => {
+  const seller = await startFakeSeller(); // $0.001 per call
+  try {
+    const pf = await createPayFetch({ keys: { evm: generatePrivateKey(), sources: {} }, origin: seller.origin, maxTotalUsd: 0.003 });
+    const call = () => pf!.fetch(`${seller.origin}/api/billing/x402/chat/completions`, { method: "POST", body: "{}" });
+    const results = await Promise.allSettled(Array.from({ length: 12 }, call));
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
+    assert.equal(seller.verified.length, 3);
+    await assert.rejects(call(), /SYNAP_MAX_TOTAL_USD/);
+    assert.equal(seller.verified.length, 3, "nothing signed after the budget is used");
+  } finally {
+    await seller.close();
+  }
 });

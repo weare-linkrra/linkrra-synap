@@ -92,13 +92,14 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         if (deps.payFetch !== undefined) payFetch = deps.payFetch;
         else {
           const opts: Parameters<typeof createPayFetch>[0] = { keys: config.wallet, origin: config.origin, maxPerCallUsd: config.maxPerCallUsd };
+          if (config.maxTotalUsd !== undefined) opts.maxTotalUsd = config.maxTotalUsd;
           if (config.preferNetwork) opts.preferNetwork = config.preferNetwork;
           if (deps.fetch) opts.baseFetch = deps.fetch;
           payFetch = await createPayFetch(opts);
         }
         if (payFetch) {
           const who = [payFetch.addresses.base && `Base ${payFetch.addresses.base}`, payFetch.addresses.solana && `Solana ${payFetch.addresses.solana}`].filter(Boolean).join(", ");
-          log(`x402 wallet payment: ${who}; per-call ceiling $${payFetch.maxPerCallUsd}`);
+          log(`x402 wallet payment: ${who}; per-call ceiling $${payFetch.maxPerCallUsd}; ${payFetch.maxTotalUsd !== undefined ? `total budget $${payFetch.maxTotalUsd}` : "no total budget (SYNAP_MAX_TOTAL_USD)"}`);
         }
       }
       const opts: ConstructorParameters<typeof SynapClient>[0] = { origin: config.origin, payFetch, userAgent: USER_AGENT };
@@ -160,6 +161,13 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
   // and the request would then be served as an ordinary one.
   const confidentialArg = z.boolean().optional().describe("true: serve only on confidential (GPU-TEE) hardware, or refuse.");
 
+  // In wallet mode every tool that runs a model spends USDC, which cannot be undone. Marking it read-only would let a
+  // client that auto-approves read-only tools pay without asking.
+  const modelToolAnnotations =
+    config.mode === "x402"
+      ? { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
+      : { readOnlyHint: true, openWorldHint: true };
+
   server.registerTool(
     "chat",
     {
@@ -175,7 +183,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         temperature: z.number().min(0).max(2).optional(),
         confidential: confidentialArg,
       },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: modelToolAnnotations,
     },
     async ({ messages, model, max_tokens, temperature, confidential }) => {
       try {
@@ -232,7 +240,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         model: modelArg,
         confidential: confidentialArg,
       },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: modelToolAnnotations,
     },
     async ({ url, focus, length, model, confidential }) => {
       try {
@@ -270,7 +278,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         model: modelArg,
         confidential: confidentialArg,
       },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: modelToolAnnotations,
     },
     async ({ diff, context, focus, model, confidential }) => {
       try {
@@ -307,7 +315,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         model: modelArg,
         confidential: confidentialArg,
       },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: modelToolAnnotations,
     },
     async ({ text, schema, instructions, model, confidential }) => {
       try {
@@ -361,7 +369,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         model: z.string().min(1).max(200).optional().describe("Vision model id. Omit to use the cheapest vision model listed."),
         confidential: confidentialArg,
       },
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: modelToolAnnotations,
     },
     async ({ image, prompt, detail, model, confidential }) => {
       try {

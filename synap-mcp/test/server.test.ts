@@ -213,3 +213,38 @@ test("a confidential request keeps its flag in every tool that runs a model, and
   }
   await client.close();
 });
+
+test("tools that spend from a wallet are not marked read-only; with an API key they are", async () => {
+  const { fetch } = fakeSynap(() => "x");
+  const hints = async (env: NodeJS.ProcessEnv) => {
+    const client = await connect(env, fetch);
+    const { tools } = await client.listTools();
+    await client.close();
+    return Object.fromEntries(tools.map((t) => [t.name, t.annotations?.readOnlyHint]));
+  };
+  const wallet = await hints({ SYNAP_WALLET_KEY: generatePrivateKey() });
+  assert.deepEqual(wallet, { chat: false, describe_image: false, extract_json: false, list_models: true, review_diff: false, summarize_url: false });
+  assert.ok(Object.values(await hints({ SYNAP_API_KEY: "k" })).every((v) => v === true));
+});
+
+test("SYNAP_MAX_TOTAL_USD limits what the server spends, and a bad value stops it from starting", async () => {
+  const seller = await startFakeSeller(); // $0.001 per call
+  try {
+    const env = { SYNAP_HOME: emptyHome(), SYNAP_WALLET_KEY: generatePrivateKey(), SYNAP_ORIGIN: seller.origin };
+    const { server } = createSynapMcpServer({ config: loadConfig({ ...env, SYNAP_MAX_TOTAL_USD: "0.002" }), log: () => {} });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const ask = () => client.callTool({ name: "chat", arguments: { model: "m", messages: [{ role: "user", content: "hi" }] } });
+    assert.ok(!(await ask()).isError);
+    assert.ok(!(await ask()).isError);
+    const third = await ask();
+    assert.equal(third.isError, true);
+    assert.match(text(third), /SYNAP_MAX_TOTAL_USD/);
+    assert.equal(seller.verified.length, 2);
+    await client.close();
+    for (const bad of ["0", "-1", "ten"]) assert.throws(() => loadConfig({ ...env, SYNAP_MAX_TOTAL_USD: bad }), /SYNAP_MAX_TOTAL_USD/);
+  } finally {
+    await seller.close();
+  }
+});

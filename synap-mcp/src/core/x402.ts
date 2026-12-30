@@ -125,6 +125,17 @@ export function parseMaxPerCallUsd(raw: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_PER_CALL_USD;
 }
 
+/**
+ * Total spend budget in USD. Unset or blank means no budget. Anything else that is not a positive
+ * amount throws: a budget someone tried to set must never be dropped silently.
+ */
+export function parseMaxTotalUsd(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`the total spend budget must be a positive USD amount, got "${String(raw)}"; leave it unset for no budget`);
+  return n;
+}
+
 export function parsePreferredNetwork(raw: unknown): PayNetwork | undefined {
   const v = String(raw ?? "").trim().toLowerCase();
   if (v === "base" || v === BASE_CAIP2) return "base";
@@ -223,6 +234,7 @@ export async function createPayFetch(opts: CreatePayFetchOptions): Promise<PayFe
   if (!hasWallet(keys)) return null;
   const origin = normalizeOrigin(opts.origin);
   const maxPerCallUsd = parseMaxPerCallUsd(opts.maxPerCallUsd);
+  const maxTotalUsd = parseMaxTotalUsd(opts.maxTotalUsd);
   const baseFetch = opts.baseFetch ?? globalThis.fetch;
   const { wrapFetchWithPayment, x402Client } = await import("@x402/fetch");
 
@@ -273,7 +285,6 @@ export async function createPayFetch(opts: CreatePayFetchOptions): Promise<PayFe
   client.setSpendControls({ maxAmountPerPayment: `$${maxPerCallUsd}` });
   for (const register of registrations) register(client);
 
-  const maxTotalUsd = opts.maxTotalUsd !== undefined && Number.isFinite(opts.maxTotalUsd) && opts.maxTotalUsd > 0 ? opts.maxTotalUsd : undefined;
   const payments: PaymentRecord[] = [];
   const paidUsd = () => payments.reduce((s, p) => s + (p.amountUsd ?? 0), 0);
   // Budget reservations for payments that passed the checks but are not signed yet. The check and
@@ -300,7 +311,7 @@ export async function createPayFetch(opts: CreatePayFetchOptions): Promise<PayFe
     if (maxTotalUsd !== undefined) {
       const committed = paidUsd() + reservedUsd;
       if (committed + usd > maxTotalUsd + 1e-12) {
-        return { abort: true, reason: `spend budget reached: $${committed.toFixed(6)} committed + $${usd} would exceed $${maxTotalUsd} (maxTotalUsd)` };
+        return { abort: true, reason: `spend budget reached: $${committed.toFixed(6)} committed + $${usd} would exceed $${maxTotalUsd} (maxTotalUsd / SYNAP_MAX_TOTAL_USD)` };
       }
       reserved.set(ctx.selectedRequirements as object, usd);
       reservedUsd += usd;

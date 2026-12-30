@@ -4,6 +4,7 @@ import { DEFAULT_ORIGIN, normalizeOrigin } from "./core/models.ts";
 import {
   hasWallet,
   parseMaxPerCallUsd,
+  parseMaxTotalUsd,
   parsePreferredNetwork,
   resolveWalletKeys,
   type PayNetwork,
@@ -22,6 +23,8 @@ export interface SynapMcpConfig {
   defaultModel?: string;
   visionModel?: string;
   maxPerCallUsd: number;
+  /** Total wallet spend allowed for this server process; undefined = no total budget. */
+  maxTotalUsd?: number;
   preferNetwork?: PayNetwork;
   allowPrivateUrls: boolean;
   maxInputChars: number;
@@ -70,6 +73,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SynapMcpConfig
   if (model) cfg.defaultModel = model;
   const vision = (env.SYNAP_VISION_MODEL ?? "").trim();
   if (vision) cfg.visionModel = vision;
+  if (mode === "x402") {
+    let total: number | undefined;
+    try {
+      total = parseMaxTotalUsd(env.SYNAP_MAX_TOTAL_USD);
+    } catch (e) {
+      throw new Error(`SYNAP_MAX_TOTAL_USD: ${(e as Error).message}`);
+    }
+    if (total !== undefined) cfg.maxTotalUsd = total;
+  }
   const net = parsePreferredNetwork(env.SYNAP_X402_NETWORK);
   if (net) cfg.preferNetwork = net;
   return cfg;

@@ -26,6 +26,7 @@ Environment:
   SYNAP_WALLET_KEY        EVM private key; pays per call in USDC on Base (x402)
   SYNAP_SOLANA_KEY        Solana secret key; pays per call in USDC on Solana (x402)
   SYNAP_MAX_PER_CALL_USD  x402 per-call ceiling, checked before signing (default 0.10)
+  SYNAP_MAX_TOTAL_USD     x402 total budget until the server restarts (default: none)
   SYNAP_X402_NETWORK      base | solana, when both wallets are set (default base)
   SYNAP_PAYMENT           auto | api-key | x402 (default auto: key first, then wallet)
   SYNAP_MODEL             default model for text tools (default: router synap-v1)
@@ -39,7 +40,7 @@ async function doctor(): Promise<number> {
   out(`payment:  ${cfg.mode}${cfg.mode === "api-key" ? ` (key from ${cfg.apiKeySource})` : ""}`);
   out(`api key:  ${cfg.apiKey ? "present" : "none"}`);
   out(`wallet:   ${cfg.wallet.evm ? `Base key (${cfg.wallet.sources.evm})` : "no Base key"}; ${cfg.wallet.solana ? `Solana key (${cfg.wallet.sources.solana})` : "no Solana key"}`);
-  if (cfg.mode === "x402") out(`ceiling:  $${cfg.maxPerCallUsd} per call`);
+  if (cfg.mode === "x402") out(`ceiling:  $${cfg.maxPerCallUsd} per call; ${cfg.maxTotalUsd !== undefined ? `$${cfg.maxTotalUsd} in total until restart` : "no total budget"}`);
   try {
     const models = await fetchModels({ origin: cfg.origin, userAgent: USER_AGENT });
     out(`models:   ${models.length} live (${models.slice(0, 6).map((m) => m.id).join(", ")}${models.length > 6 ? ", ..." : ""})`);
@@ -77,6 +78,7 @@ async function wallet(sub: string | undefined): Promise<number> {
   }
   if (pf?.addresses.solana) out(`Solana: ${pf.addresses.solana}`);
   out(`Per-call ceiling: $${cfg.maxPerCallUsd}`);
+  out(`Total budget: ${cfg.maxTotalUsd !== undefined ? `$${cfg.maxTotalUsd} until restart` : "none (set SYNAP_MAX_TOTAL_USD)"}`);
   return 0;
 }
 
