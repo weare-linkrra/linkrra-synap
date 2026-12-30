@@ -29,7 +29,7 @@ test("parseModelList: reads context, output cap, tools, vision and live pricing"
   assert.equal(vl.contextWindow, 65536);
   assert.equal(vl.maxOutputTokens, 65536);
   assert.equal(vl.tools, true);
-  assert.deepEqual(vl.pricing, { inputPerMillion: 0.14, outputPerMillion: 0.55 });
+  assert.deepEqual(vl.pricing, { inputPerMillion: 0.14, cachedInputPerMillion: 0.07, outputPerMillion: 0.55 });
   assert.equal(vl.name, "Qwen: Qwen3 VL 30B A3B Instruct");
   const coder = byId["qwen3-coder-30b"]!;
   assert.equal(coder.vision, false);
@@ -67,6 +67,7 @@ test("normalizeOrigin accepts OpenAI-style base URLs and rejects other schemes",
 test("formatPricing", () => {
   assert.equal(formatPricing({ inputPerMillion: 0.0675, outputPerMillion: 0.27 }), "$0.0675 in / $0.27 out per 1M tokens");
   assert.equal(formatPricing({ inputPerMillion: 0.005, outputPerMillion: 0 }), "$0.0050 in / $0 out per 1M tokens");
+  assert.equal(formatPricing({ inputPerMillion: 0.14, cachedInputPerMillion: 0.07, outputPerMillion: 0.55 }), "$0.14 in / $0.07 cached in / $0.55 out per 1M tokens");
   assert.match(formatPricing(undefined), /rate of the model that runs/);
 });
 

@@ -116,12 +116,13 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
     if (config.mode === "none") throw new SynapError(SETUP_HINT, undefined, "synap_unconfigured");
   };
 
-  const runChat = async (messages: ChatMessage[], model: string, maxTokens?: number, temperature?: number): Promise<ChatResult> => {
+  const runChat = async (messages: ChatMessage[], model: string, maxTokens?: number, temperature?: number, confidential?: boolean): Promise<ChatResult> => {
     requireAuth();
     const c = await client();
     const req: Parameters<SynapClient["chat"]>[0] = { model, messages };
     if (maxTokens !== undefined) req.max_tokens = maxTokens;
     if (temperature !== undefined) req.temperature = temperature;
+    if (confidential) req.confidential = true;
     return c.chat(req);
   };
 
@@ -155,6 +156,10 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
 
   const modelArg = z.string().min(1).max(200).optional().describe("Model id from list_models. Omit to use the router (synap-v1) or SYNAP_MODEL.");
 
+  // Every tool that runs a model takes it: an argument a tool does not declare is dropped before the handler sees it,
+  // and the request would then be served as an ordinary one.
+  const confidentialArg = z.boolean().optional().describe("true: serve only on confidential (GPU-TEE) hardware, or refuse.");
+
   server.registerTool(
     "chat",
     {
@@ -168,13 +173,14 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         model: modelArg,
         max_tokens: z.number().int().min(1).max(32768).optional().describe("Reply length cap (default 2048)."),
         temperature: z.number().min(0).max(2).optional(),
+        confidential: confidentialArg,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ messages, model, max_tokens, temperature }) => {
+    async ({ messages, model, max_tokens, temperature, confidential }) => {
       try {
         const id = await textModel(model);
-        const r = await runChat(messages, id, max_tokens ?? 2048, temperature);
+        const r = await runChat(messages, id, max_tokens ?? 2048, temperature, confidential);
         return ok(answerText(r) + receiptLine(r));
       } catch (e) {
         return fail(e);
@@ -224,10 +230,11 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         focus: z.string().max(500).optional().describe("What to focus on, e.g. 'pricing and limits'."),
         length: z.enum(["short", "medium", "long"]).optional().describe("Summary length (default medium)."),
         model: modelArg,
+        confidential: confidentialArg,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ url, focus, length, model }) => {
+    async ({ url, focus, length, model, confidential }) => {
       try {
         requireAuth();
         const len: SummaryLength = length ?? "medium";
@@ -243,7 +250,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         const args: Parameters<typeof summarizePrompt>[0] = { url: page.url, text: page.text, truncated: page.truncated, length: len };
         if (page.title) args.title = page.title;
         if (focus) args.focus = focus;
-        const r = await runChat(summarizePrompt(args), id, maxTokens, 0.2);
+        const r = await runChat(summarizePrompt(args), id, maxTokens, 0.2, confidential);
         return ok(answerText(r) + receiptLine(r));
       } catch (e) {
         return fail(e);
@@ -261,10 +268,11 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         context: z.string().max(2000).optional().describe("What the change is meant to do."),
         focus: z.string().max(500).optional().describe("Extra attention area, e.g. 'security' or 'concurrency'."),
         model: modelArg,
+        confidential: confidentialArg,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ diff, context, focus, model }) => {
+    async ({ diff, context, focus, model, confidential }) => {
       try {
         const id = await textModel(model);
         const maxTokens = 1800;
@@ -275,7 +283,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         const args: Parameters<typeof reviewDiffPrompt>[0] = { diff };
         if (context) args.context = context;
         if (focus) args.focus = focus;
-        const r = await runChat(reviewDiffPrompt(args), id, maxTokens, 0.1);
+        const r = await runChat(reviewDiffPrompt(args), id, maxTokens, 0.1, confidential);
         return ok(enforceReviewVerdict(answerText(r)) + receiptLine(r));
       } catch (e) {
         return fail(e);
@@ -297,10 +305,11 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
           .describe("JSON Schema object for the output, or a plain-language description of the wanted shape."),
         instructions: z.string().max(2000).optional(),
         model: modelArg,
+        confidential: confidentialArg,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ text, schema, instructions, model }) => {
+    async ({ text, schema, instructions, model, confidential }) => {
       try {
         const id = await textModel(model);
         const maxTokens = 2000;
@@ -320,7 +329,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         let last: ChatResult | undefined;
         let problem = "";
         for (let attempt = 0; attempt < 2; attempt++) {
-          last = await runChat(messages, id, maxTokens, 0);
+          last = await runChat(messages, id, maxTokens, 0, confidential);
           try {
             const data = parseJsonLoose(last.text);
             if (validate && !validate(data)) {
@@ -350,10 +359,11 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         prompt: z.string().max(4000).optional().describe("Question about the image. Default: full description with transcribed text."),
         detail: z.enum(["auto", "low", "high"]).optional(),
         model: z.string().min(1).max(200).optional().describe("Vision model id. Omit to use the cheapest vision model listed."),
+        confidential: confidentialArg,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ image, prompt, detail, model }) => {
+    async ({ image, prompt, detail, model, confidential }) => {
       try {
         requireAuth();
         const id = model?.trim() || config.visionModel || pickVisionModel(await catalog.list());
@@ -365,7 +375,7 @@ export function createSynapMcpServer(deps: SynapMcpDeps = {}): SynapMcp {
         const args: Parameters<typeof describeImagePrompt>[0] = { image: dataUri };
         if (prompt) args.prompt = prompt;
         if (detail) args.detail = detail;
-        const r = await runChat(describeImagePrompt(args), id, 900, 0.2);
+        const r = await runChat(describeImagePrompt(args), id, 900, 0.2, confidential);
         return ok(answerText(r) + receiptLine(r));
       } catch (e) {
         return fail(e);

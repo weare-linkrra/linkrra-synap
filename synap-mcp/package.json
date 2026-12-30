@@ -1,6 +1,6 @@
 {
   "name": "synap-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "mcpName": "com.synap402/synap-mcp",
   "description": "MCP server for Synap by Linkrra: OpenAI-compatible inference on self-hosted open models. Chat, live model list, and task tools (summarize a URL, review a diff, extract JSON, describe an image). Pay with an API key, or per call in USDC over x402 (Base or Solana) with no account.",
   "type": "module",

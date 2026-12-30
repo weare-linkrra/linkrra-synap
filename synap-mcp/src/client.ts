@@ -16,6 +16,8 @@ export interface ChatRequest {
   messages: ChatMessage[];
   max_tokens?: number;
   temperature?: number;
+  /** Only ever sent as true. Synap then serves the request on confidential (GPU-TEE) hardware or refuses it. */
+  confidential?: true;
 }
 
 export interface ChatUsage {

@@ -8,7 +8,7 @@
       "object": "model",
       "owned_by": "synap",
       "name": "Qwen: Qwen3 VL 30B A3B Instruct",
-      "pricing": { "prompt_per_million": 0.14, "completion_per_million": 0.55, "currency": "USD" },
+      "pricing": { "prompt_per_million": 0.14, "cached_prompt_per_million": 0.07, "completion_per_million": 0.55, "currency": "USD" },
       "capability": "Vision",
       "tier": "standard",
       "context_note": "Reads images, screenshots and scanned documents.",

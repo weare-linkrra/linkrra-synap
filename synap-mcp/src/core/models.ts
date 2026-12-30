@@ -13,6 +13,8 @@ export const ROUTER_MODEL_ID = "synap-v1";
 export interface SynapModelPricing {
   /** USD per million prompt tokens, as published by /v1/models. */
   inputPerMillion: number;
+  /** USD per million prompt tokens reused from prefix cache, when published. */
+  cachedInputPerMillion?: number;
   /** USD per million completion tokens, as published by /v1/models. */
   outputPerMillion: number;
 }
@@ -96,9 +98,14 @@ function readPricing(row: Row): SynapModelPricing | undefined {
   if (!p) return undefined;
   if (p.currency !== undefined && p.currency !== "USD") return undefined;
   const input = num(p.prompt_per_million);
+  const cached = num(p.cached_prompt_per_million);
   const output = num(p.completion_per_million);
   if (input === undefined || output === undefined) return undefined;
-  return { inputPerMillion: input, outputPerMillion: output };
+  return {
+    inputPerMillion: input,
+    ...(cached !== undefined ? { cachedInputPerMillion: cached } : {}),
+    outputPerMillion: output,
+  };
 }
 
 function isVision(row: Row): boolean {
@@ -234,5 +241,6 @@ export function pickVisionModel(models: SynapModel[], preferred?: string): strin
 export function formatPricing(p: SynapModelPricing | undefined): string {
   if (!p) return "billed at the rate of the model that runs";
   const f = (n: number) => (n === 0 ? "$0" : n < 0.01 ? `$${n.toPrecision(2)}` : `$${Number(n.toFixed(4))}`);
-  return `${f(p.inputPerMillion)} in / ${f(p.outputPerMillion)} out per 1M tokens`;
+  const cached = p.cachedInputPerMillion === undefined ? "" : ` / ${f(p.cachedInputPerMillion)} cached in`;
+  return `${f(p.inputPerMillion)} in${cached} / ${f(p.outputPerMillion)} out per 1M tokens`;
 }

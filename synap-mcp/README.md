@@ -89,6 +89,10 @@ Spending guard rails:
 
 `npx synap-mcp wallet` shows the address and its USDC balance on Base.
 
+## Confidential requests
+
+Every tool that runs a model takes `confidential: true`. The request is then served only on confidential (GPU-TEE) hardware, or refused with an error; it is never served as an ordinary request instead. Paying per call from a wallet has no confidential route, so there it is always refused. As of 0.1.2 no model has a verified confidential route yet, so every such request is refused. Versions up to 0.1.1 dropped the flag and served the request as an ordinary one.
+
 ## Configuration
 
 | Variable | Default | Meaning |

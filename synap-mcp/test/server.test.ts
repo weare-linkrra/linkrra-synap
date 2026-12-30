@@ -14,7 +14,7 @@ const fixture = readFileSync(new URL("./fixtures/models.json", import.meta.url),
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const emptyHome = () => mkdtempSync(join(tmpdir(), "synap-home-"));
 
-type Chat = { model: string; messages: Array<{ role: string; content: unknown }>; max_tokens?: number };
+type Chat = { model: string; messages: Array<{ role: string; content: unknown }>; max_tokens?: number; confidential?: unknown };
 
 function fakeSynap(reply: (body: Chat, n: number) => string) {
   const chats: Chat[] = [];
@@ -186,4 +186,30 @@ test("x402 mode: pays per call from the wallet and reports the payment", async (
 
 test("receiptLine flags truncation", () => {
   assert.equal(receiptLine({ text: "", model: "m", finishReason: "length" }), "\n\n— model: m · stopped at max_tokens");
+});
+
+test("a confidential request keeps its flag in every tool that runs a model, and other values never turn it into an ordinary one", async () => {
+  const { fetch, chats } = fakeSynap(() => '{"a":1}');
+  const client = await connect({ SYNAP_API_KEY: "k", SYNAP_MCP_ALLOW_PRIVATE_URLS: "1" }, fetch);
+  const calls: Array<[string, Record<string, unknown>]> = [
+    ["chat", { messages: [{ role: "user", content: "hi" }] }],
+    ["summarize_url", { url: "https://docs.example/article" }],
+    ["review_diff", { diff: "+a" }],
+    ["extract_json", { text: "a is 1", schema: { type: "object" } }],
+    ["describe_image", { image: `data:image/png;base64,${PNG.toString("base64")}` }],
+  ];
+  for (const [name, args] of calls) {
+    for (const [sent, expected] of [[true, true], [false, undefined], [undefined, undefined]] as const) {
+      const before = chats.length;
+      const r = await client.callTool({ name, arguments: sent === undefined ? args : { ...args, confidential: sent } });
+      assert.ok(!r.isError, `${name} ${sent}: ${text(r)}`);
+      assert.equal(chats.length, before + 1);
+      assert.equal(chats.at(-1)!.confidential, expected, `${name} with confidential=${sent}`);
+    }
+    const before = chats.length;
+    const bad = await client.callTool({ name, arguments: { ...args, confidential: "yes" } }).catch((e: Error) => ({ isError: true, e }));
+    assert.ok(bad.isError, `${name}: a value that is not a boolean is refused`);
+    assert.equal(chats.length, before, `${name}: and nothing is sent`);
+  }
+  await client.close();
 });
