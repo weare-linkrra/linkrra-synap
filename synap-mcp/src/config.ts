@@ -2,6 +2,7 @@
 // client launches the server with. Secrets are never logged or echoed.
 import { DEFAULT_ORIGIN, normalizeOrigin } from "./core/models.ts";
 import {
+  DEFAULT_MAX_PER_CALL_USD,
   hasWallet,
   parseMaxPerCallUsd,
   parseMaxTotalUsd,
@@ -31,6 +32,14 @@ export interface SynapMcpConfig {
 }
 
 const truthy = (v: string | undefined) => /^(1|true|yes|on)$/i.test((v ?? "").trim());
+
+function limit<T>(name: string, env: NodeJS.ProcessEnv, parse: (raw: unknown) => T): T {
+  try {
+    return parse(env[name]);
+  } catch (e) {
+    throw new Error(`${name}: ${(e as Error).message}`);
+  }
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): SynapMcpConfig {
   const origin = normalizeOrigin(env.SYNAP_ORIGIN || env.SYNAP_BASE_URL || DEFAULT_ORIGIN);
@@ -63,7 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SynapMcpConfig
     origin,
     wallet,
     mode,
-    maxPerCallUsd: parseMaxPerCallUsd(env.SYNAP_MAX_PER_CALL_USD),
+    maxPerCallUsd: DEFAULT_MAX_PER_CALL_USD,
     allowPrivateUrls: truthy(env.SYNAP_MCP_ALLOW_PRIVATE_URLS),
     maxInputChars: Number.isFinite(maxChars) && maxChars >= 1000 ? Math.floor(maxChars) : 80_000,
   };
@@ -73,13 +82,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SynapMcpConfig
   if (model) cfg.defaultModel = model;
   const vision = (env.SYNAP_VISION_MODEL ?? "").trim();
   if (vision) cfg.visionModel = vision;
+  // Spend limits only matter when a wallet pays; a bad one then stops the server from starting.
   if (mode === "x402") {
-    let total: number | undefined;
-    try {
-      total = parseMaxTotalUsd(env.SYNAP_MAX_TOTAL_USD);
-    } catch (e) {
-      throw new Error(`SYNAP_MAX_TOTAL_USD: ${(e as Error).message}`);
-    }
+    cfg.maxPerCallUsd = limit("SYNAP_MAX_PER_CALL_USD", env, parseMaxPerCallUsd);
+    const total = limit("SYNAP_MAX_TOTAL_USD", env, parseMaxTotalUsd);
     if (total !== undefined) cfg.maxTotalUsd = total;
   }
   const net = parsePreferredNetwork(env.SYNAP_X402_NETWORK);

@@ -248,3 +248,11 @@ test("SYNAP_MAX_TOTAL_USD limits what the server spends, and a bad value stops i
     await seller.close();
   }
 });
+
+test("a malformed SYNAP_MAX_PER_CALL_USD stops a wallet server from starting and names the variable; an API-key server ignores it", () => {
+  const wallet = { SYNAP_HOME: "/nonexistent-synap-home", SYNAP_WALLET_KEY: `0x${"1".repeat(64)}` };
+  for (const bad of ["$0.01", "0,05", "ten", "0", "-1", "NaN", "Infinity", "${SYNAP_LIMIT}"]) assert.throws(() => loadConfig({ ...wallet, SYNAP_MAX_PER_CALL_USD: bad }), /^Error: SYNAP_MAX_PER_CALL_USD: the per-call ceiling must be/, bad);
+  assert.equal(loadConfig({ ...wallet, SYNAP_MAX_PER_CALL_USD: "0.01" }).maxPerCallUsd, 0.01);
+  assert.equal(loadConfig({ ...wallet, SYNAP_MAX_PER_CALL_USD: "" }).maxPerCallUsd, 0.1);
+  assert.equal(loadConfig({ SYNAP_HOME: "/nonexistent-synap-home", SYNAP_API_KEY: "k", SYNAP_MAX_PER_CALL_USD: "$0.01" }).mode, "api-key");
+});

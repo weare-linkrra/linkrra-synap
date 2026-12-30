@@ -83,8 +83,9 @@ Or pass an existing key in `SYNAP_WALLET_KEY` (Base, `0x...`) or `SYNAP_SOLANA_K
 Spending guard rails:
 
 - **Per-call ceiling**: `SYNAP_MAX_PER_CALL_USD` (default `0.10`). It is checked by the official x402 client before anything is signed, and a quote above it is refused, not paid.
-- **Total budget**: `SYNAP_MAX_TOTAL_USD` (default none). The server signs payments up to this amount in total, then refuses until it is restarted. Parallel calls cannot overshoot it. Zero, a negative number or text stops the server from starting instead of being ignored.
-- **Approval**: when a wallet pays, every tool that runs a model is marked as not read-only, so an MCP client that auto-approves read-only tools asks first. `list_models` is free and stays read-only.
+- **Total budget**: `SYNAP_MAX_TOTAL_USD` (default none). The server signs payments up to this amount in total, then refuses until it is restarted. Parallel calls cannot overshoot it. The budget is per server process: two MCP clients that each start a server on the same wallet have two budgets.
+- Write both limits as plain numbers (`0.05`, not `$0.05`). In wallet mode, zero, a negative number or text stops the server from starting. Versions up to 0.1.3 replaced a malformed per-call ceiling with the default `0.10`.
+- **Approval**: when a wallet pays, every tool that runs a model is marked as not read-only, so an MCP client that auto-approves only read-only tools can ask first. Whether it asks depends on the client; the two limits above are what the server itself enforces. `list_models` is free and stays read-only.
 - Only USDC can be signed. A payment option that asks to stay valid for more than a day is refused.
 - The wallet only pays `synap402.com` (or your `SYNAP_ORIGIN`) and never follows redirects.
 - A quote covers the call's `max_tokens`, so the task tools set sensible caps (500 to 2,000 tokens).
@@ -103,8 +104,8 @@ Every tool that runs a model takes `confidential: true`. The request is then ser
 | `SYNAP_WALLET_KEY` | `~/.synap/wallet.key` | EVM private key that pays on Base over x402. |
 | `SYNAP_SOLANA_KEY` | `~/.synap/solana.key` | Solana secret key that pays on Solana over x402. |
 | `SYNAP_PAYMENT` | `auto` | `auto` (the key if set, else the wallet), `api-key`, or `x402`. |
-| `SYNAP_MAX_PER_CALL_USD` | `0.10` | x402 per-call ceiling, checked before signing. |
-| `SYNAP_MAX_TOTAL_USD` | none | x402 total budget until the server restarts, checked before signing. |
+| `SYNAP_MAX_PER_CALL_USD` | `0.10` | x402 per-call ceiling, checked before signing. A plain positive number. |
+| `SYNAP_MAX_TOTAL_USD` | none | x402 total budget per server process, until it restarts; checked before signing. A plain positive number. |
 | `SYNAP_X402_NETWORK` | `base` | Which chain to pay on when both wallets are set: `base` or `solana`. |
 | `SYNAP_MODEL` | `synap-v1` | Default model for the text tools. |
 | `SYNAP_VISION_MODEL` | cheapest vision model | Default model for `describe_image`. |

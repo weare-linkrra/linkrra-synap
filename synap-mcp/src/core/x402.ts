@@ -119,10 +119,20 @@ export function resolveWalletKeys(inputs: WalletKeyInputs = {}): WalletKeys {
 
 export const hasWallet = (k: WalletKeys): boolean => Boolean(k.evm || k.solana);
 
-/** Positive USD amount, else the default. Malformed input never disables the ceiling. */
+/** Positive USD amount; undefined when unset or blank. Anything else throws. */
+function parseUsdLimit(raw: unknown, what: string, whenUnset: string): number | undefined {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`the ${what} must be a positive USD amount, a plain number such as 0.05, got "${String(raw)}"; leave it unset for ${whenUnset}`);
+  return n;
+}
+
+/**
+ * Per-call ceiling in USD. Unset or blank means the default. Anything else that is not a positive
+ * amount throws: "$0.01" must not quietly become a ceiling ten times higher.
+ */
 export function parseMaxPerCallUsd(raw: unknown): number {
-  const n = typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_PER_CALL_USD;
+  return parseUsdLimit(raw, "per-call ceiling", `the default $${DEFAULT_MAX_PER_CALL_USD}`) ?? DEFAULT_MAX_PER_CALL_USD;
 }
 
 /**
@@ -130,10 +140,7 @@ export function parseMaxPerCallUsd(raw: unknown): number {
  * amount throws: a budget someone tried to set must never be dropped silently.
  */
 export function parseMaxTotalUsd(raw: unknown): number | undefined {
-  if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
-  const n = typeof raw === "number" ? raw : Number(String(raw).trim());
-  if (!Number.isFinite(n) || n <= 0) throw new Error(`the total spend budget must be a positive USD amount, got "${String(raw)}"; leave it unset for no budget`);
-  return n;
+  return parseUsdLimit(raw, "total spend budget", "no budget");
 }
 
 export function parsePreferredNetwork(raw: unknown): PayNetwork | undefined {

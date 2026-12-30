@@ -77,6 +77,10 @@ async function wallet(sub: string | undefined): Promise<number> {
     }
   }
   if (pf?.addresses.solana) out(`Solana: ${pf.addresses.solana}`);
+  if (cfg.mode !== "x402") {
+    out("Payment: API key, so the wallet is not charged and its spend limits are not read.");
+    return 0;
+  }
   out(`Per-call ceiling: $${cfg.maxPerCallUsd}`);
   out(`Total budget: ${cfg.maxTotalUsd !== undefined ? `$${cfg.maxTotalUsd} until restart` : "none (set SYNAP_MAX_TOTAL_USD)"}`);
   return 0;

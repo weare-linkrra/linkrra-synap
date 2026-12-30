@@ -52,9 +52,15 @@ test("key normalization", () => {
   assert.ok(normalizeSolanaKey("5".repeat(88)));
 });
 
-test("ceiling and network parsing never disable the cap on bad input", () => {
+test("the per-call ceiling is the default only when unset; a malformed one is refused, never replaced", async () => {
   assert.equal(parseMaxPerCallUsd("0.25"), 0.25);
-  for (const bad of ["", "off", "0", "-1", "abc", undefined, null]) assert.equal(parseMaxPerCallUsd(bad), DEFAULT_MAX_PER_CALL_USD);
+  assert.equal(parseMaxPerCallUsd(" 0.01 "), 0.01);
+  for (const unset of [undefined, null, "", "  "]) assert.equal(parseMaxPerCallUsd(unset), DEFAULT_MAX_PER_CALL_USD);
+  for (const bad of ["$0.01", "0,05", "off", "0", "-1", "abc", 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) assert.throws(() => parseMaxPerCallUsd(bad), /per-call ceiling must be a positive USD amount/);
+  await assert.rejects(createPayFetch({ keys: { evm: generatePrivateKey(), sources: {} }, maxPerCallUsd: 0 }), /per-call ceiling must be a positive USD amount/);
+});
+
+test("network parsing", () => {
   assert.equal(parsePreferredNetwork("Solana"), "solana");
   assert.equal(parsePreferredNetwork(BASE_CAIP2), "base");
   assert.equal(parsePreferredNetwork("eth"), undefined);
